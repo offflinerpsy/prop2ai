@@ -3,283 +3,417 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AI Room Renovator</title>
+    <title>AI Room Renovator — Virtual Staging for Realtors</title>
+    <meta name="description" content="Transform distressed rooms into listing-ready interiors with AI. Upload a photo, choose a style, get results in seconds." />
     <script src="https://cdn.tailwindcss.com"></script>
-    <link
-      rel="stylesheet"
-      href="https://unpkg.com/img-comparison-slider@8/dist/styles.css"
-    />
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            animation: {
+              'float': 'float 6s ease-in-out infinite',
+              'float-slow': 'float 8s ease-in-out 2s infinite',
+              'glow-pulse': 'glow-pulse 4s ease-in-out infinite',
+            },
+            keyframes: {
+              float: {
+                '0%, 100%': { transform: 'translateY(0px)' },
+                '50%': { transform: 'translateY(-12px)' },
+              },
+              'glow-pulse': {
+                '0%, 100%': { opacity: '0.4' },
+                '50%': { opacity: '0.8' },
+              },
+            },
+          },
+        },
+      }
+    </script>
+    <link rel="stylesheet" href="https://unpkg.com/img-comparison-slider@8/dist/styles.css" />
     <script defer src="https://unpkg.com/img-comparison-slider@8/dist/index.js"></script>
     <style>
-      .hero-grid {
-        background-image:
-          linear-gradient(to right, rgb(226 232 240 / 0.5) 1px, transparent 1px),
-          linear-gradient(to bottom, rgb(226 232 240 / 0.5) 1px, transparent 1px);
-        background-size: 24px 24px;
+      .text-gradient {
+        background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 40%, #f8fafc 60%, #94a3b8 100%);
+        background-size: 300% 300%;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        animation: shimmer 8s ease infinite;
+      }
+      @keyframes shimmer {
+        0%, 100% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+      }
+      .hero-mesh {
+        background:
+          radial-gradient(ellipse 80% 50% at 50% -20%, rgba(99, 102, 241, 0.12), transparent),
+          radial-gradient(ellipse 50% 40% at 80% 60%, rgba(139, 92, 246, 0.08), transparent),
+          radial-gradient(ellipse 40% 30% at 20% 80%, rgba(59, 130, 246, 0.06), transparent);
+      }
+      .glass-card {
+        background: rgba(255, 255, 255, 0.04);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .glass-card-light {
+        background: rgba(255, 255, 255, 0.7);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+      }
+      .glow-indigo {
+        box-shadow: 0 0 60px rgba(99, 102, 241, 0.15), 0 0 120px rgba(99, 102, 241, 0.05);
+      }
+      .glow-ring {
+        box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.15), 0 4px 40px rgba(99, 102, 241, 0.1);
+      }
+      .dot-pattern {
+        background-image: radial-gradient(rgba(148, 163, 184, 0.15) 1px, transparent 1px);
+        background-size: 20px 20px;
+      }
+      img-comparison-slider {
+        --divider-width: 2px;
+        --divider-color: #334155;
+        --default-handle-opacity: 0.9;
       }
     </style>
   </head>
-  <body class="min-h-screen bg-slate-100 text-slate-900">
+  <body class="min-h-screen bg-slate-950 text-slate-100">
 
-    <!-- ─── Top Nav ──────────────────────────────────────────── -->
-    <nav id="siteNav" class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-      <a href="/" class="text-lg font-black tracking-tight">🏠 AI Room Renovator</a>
-      <div id="navLinks" class="flex items-center gap-4 text-sm font-semibold text-slate-600">
-        <!-- Loaded dynamically from /api/menu -->
-      </div>
-    </nav>
-    <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-      <section class="relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-300/40">
-        <div class="hero-grid pointer-events-none absolute inset-0"></div>
-        <div class="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-slate-200/60 blur-3xl"></div>
-        <div class="pointer-events-none absolute -left-24 bottom-4 h-72 w-72 rounded-full bg-slate-300/40 blur-3xl"></div>
+    <!-- ─── HERO SECTION ─────────────────────────────────────── -->
+    <section class="relative overflow-hidden bg-slate-950">
+      <div class="hero-mesh pointer-events-none absolute inset-0"></div>
+      <div class="pointer-events-none absolute left-1/3 top-0 h-[500px] w-[500px] rounded-full bg-indigo-500/10 blur-[120px] animate-glow-pulse"></div>
+      <div class="pointer-events-none absolute right-0 bottom-0 h-[400px] w-[400px] rounded-full bg-violet-500/8 blur-[100px] animate-glow-pulse" style="animation-delay: 2s;"></div>
 
-        <div class="relative grid gap-10 p-6 sm:p-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12 lg:p-10">
+      <!-- Nav -->
+      <nav id="siteNav" class="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-4 py-5 sm:px-6 lg:px-8">
+        <a href="/" class="flex items-center gap-2 text-lg font-black tracking-tight text-white">
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm">⌂</span>
+          AI Room Renovator
+        </a>
+        <div id="navLinks" class="flex items-center gap-5 text-sm font-medium text-slate-400">
+          <!-- Loaded dynamically from /api/menu -->
+        </div>
+      </nav>
+
+      <!-- Hero Content -->
+      <div class="relative z-10 mx-auto max-w-7xl px-4 pb-20 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-28 lg:pt-20">
+        <div class="grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
+
+          <!-- Left: Copy -->
           <div>
-            <div class="inline-flex items-center rounded-full border border-slate-300 bg-slate-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
-              AI Room Renovator • Virtual Staging MVP
+            <div class="inline-flex items-center gap-2 rounded-full border border-slate-700/80 bg-slate-800/60 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300 backdrop-blur">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              Virtual Staging Platform
             </div>
-            <h1 class="mt-5 text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-5xl">
-              Turn distressed rooms into
-              <span class="text-slate-600">listing-ready interiors</span>
+
+            <h1 class="mt-7 text-4xl font-black leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
+              <span class="text-gradient">Turn distressed rooms into</span>
+              <br />
+              <span class="text-white">listing-ready interiors</span>
             </h1>
-            <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-              Upload a real room photo, choose a style, and generate a renovated version that keeps wall geometry intact.
+
+            <p class="mt-5 max-w-lg text-lg leading-relaxed text-slate-400">
+              Upload a real room photo, choose a design style, and let AI generate a professionally staged version — geometry preserved, listing-ready in seconds.
             </p>
 
-            <div class="mt-6 grid gap-3 sm:grid-cols-3">
-              <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-                <p class="text-xs uppercase tracking-wide text-slate-500">Target</p>
-                <p class="mt-1 text-sm font-semibold">US Realtors</p>
+            <div class="mt-8 flex flex-wrap items-center gap-4">
+              <a href="#stagingTool" class="group inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition-all hover:bg-indigo-500 hover:shadow-xl hover:shadow-indigo-500/30 hover:-translate-y-0.5">
+                Start Free — No Signup
+                <svg class="h-4 w-4 transition-transform group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M13 7l5 5m0 0l-5 5m5-5H6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </a>
+              <span class="text-sm text-slate-500">3 free renders • No credit card</span>
+            </div>
+
+            <!-- Stat cards -->
+            <div class="mt-10 grid grid-cols-3 gap-3">
+              <div class="glass-card rounded-xl px-4 py-3">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-500">Target</p>
+                <p class="mt-1 text-sm font-bold text-slate-200">US Realtors</p>
               </div>
-              <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-                <p class="text-xs uppercase tracking-wide text-slate-500">Output</p>
-                <p class="mt-1 text-sm font-semibold">Before / After</p>
+              <div class="glass-card rounded-xl px-4 py-3">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-500">Output</p>
+                <p class="mt-1 text-sm font-bold text-slate-200">Before / After</p>
               </div>
-              <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-                <p class="text-xs uppercase tracking-wide text-slate-500">Engine</p>
-                <p class="mt-1 text-sm font-semibold">Replicate + ControlNet</p>
+              <div class="glass-card rounded-xl px-4 py-3">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-500">Engine</p>
+                <p class="mt-1 text-sm font-bold text-slate-200">AI + ControlNet</p>
               </div>
             </div>
           </div>
 
-          <div class="rounded-3xl border border-slate-200 bg-white/90 p-4 shadow-xl shadow-slate-200/70 sm:p-5">
-            <div class="grid grid-cols-2 gap-3">
-              <div class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
-                <img
-                  src="https://images.unsplash.com/photo-1484154218962-a197022b5858?auto=format&fit=crop&w=1000&q=80"
-                  alt="Original room"
-                  class="h-40 w-full object-cover sm:h-48"
-                />
-                <p class="border-t border-slate-200 bg-white px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Before</p>
+          <!-- Right: Preview Card -->
+          <div class="relative animate-float">
+            <div class="glow-ring rounded-2xl bg-slate-900/80 p-5 backdrop-blur-xl sm:p-6">
+              <div class="grid grid-cols-2 gap-3">
+                <div class="overflow-hidden rounded-xl border border-slate-700/50">
+                  <img
+                    src="https://images.unsplash.com/photo-1484154218962-a197022b5858?auto=format&fit=crop&w=800&q=80"
+                    alt="Original distressed room"
+                    class="h-36 w-full object-cover sm:h-44"
+                    loading="eager"
+                  />
+                  <div class="flex items-center gap-2 border-t border-slate-700/50 bg-slate-800/80 px-3 py-2">
+                    <span class="h-2 w-2 rounded-full bg-red-400/80"></span>
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Before</span>
+                  </div>
+                </div>
+                <div class="overflow-hidden rounded-xl border border-slate-700/50">
+                  <img
+                    src="https://images.unsplash.com/photo-1493666438817-866a91353ca9?auto=format&fit=crop&w=800&q=80"
+                    alt="AI-renovated room"
+                    class="h-36 w-full object-cover sm:h-44"
+                    loading="eager"
+                  />
+                  <div class="flex items-center gap-2 border-t border-slate-700/50 bg-slate-800/80 px-3 py-2">
+                    <span class="h-2 w-2 rounded-full bg-emerald-400/80"></span>
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">After</span>
+                  </div>
+                </div>
               </div>
-              <div class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
-                <img
-                  src="https://images.unsplash.com/photo-1493666438817-866a91353ca9?auto=format&fit=crop&w=1000&q=80"
-                  alt="Renovated room"
-                  class="h-40 w-full object-cover sm:h-48"
-                />
-                <p class="border-t border-slate-200 bg-white px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">After</p>
+              <div class="mt-4 flex items-start gap-3 rounded-xl border border-slate-700/40 bg-slate-800/50 px-4 py-3">
+                <span class="mt-0.5 text-lg">💡</span>
+                <p class="text-xs leading-relaxed text-slate-400">
+                  <span class="font-semibold text-slate-300">Pro tip:</span> use wide-angle room photos for the most realistic staging results.
+                </p>
               </div>
             </div>
-            <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-              <span class="font-semibold text-slate-800">Pro tip:</span> use wide-angle room photos for the most realistic stage results.
+            <!-- Decorative floating badge -->
+            <div class="absolute -right-3 -top-3 animate-float-slow rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-400 backdrop-blur">
+              ⚡ ~30s
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Dark-to-light transition -->
+      <div class="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-b from-transparent to-slate-50"></div>
+    </section>
+
+    <!-- ─── STAGING TOOL SECTION ─────────────────────────────── -->
+    <main id="stagingTool" class="bg-slate-50">
+      <div class="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+
+        <!-- Section Header -->
+        <div class="mb-10 text-center">
+          <h2 class="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">Stage Your Room in 3 Steps</h2>
+          <p class="mt-2 text-base text-slate-500">Upload, choose a style, and let AI do the heavy lifting.</p>
+        </div>
+
+        <!-- Step Indicator -->
+        <div class="mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3" id="step-1">
+              <span id="step-1-circle" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white shadow-sm">1</span>
+              <span id="step-1-label" class="text-sm font-semibold text-slate-900">Upload photo</span>
+            </div>
+            <div class="hidden h-px flex-1 bg-slate-200 sm:block"></div>
+            <div class="flex items-center gap-3" id="step-2">
+              <span id="step-2-circle" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-400">2</span>
+              <span id="step-2-label" class="text-sm font-semibold text-slate-400">Choose style</span>
+            </div>
+            <div class="hidden h-px flex-1 bg-slate-200 sm:block"></div>
+            <div class="flex items-center gap-3" id="step-3">
+              <span id="step-3-circle" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-400">3</span>
+              <span id="step-3-label" class="text-sm font-semibold text-slate-400">Get result</span>
             </div>
           </div>
         </div>
 
-        <div class="relative border-t border-slate-200 bg-white/90 p-6 sm:p-8 lg:p-10">
-          <div class="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center gap-3" id="step-1">
-                <span id="step-1-circle" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">1</span>
-                <span id="step-1-label" class="text-sm font-semibold text-slate-900">Upload photo</span>
-              </div>
-              <div class="h-px w-8 bg-slate-300 sm:w-16"></div>
-              <div class="flex items-center gap-3" id="step-2">
-                <span id="step-2-circle" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-500">2</span>
-                <span id="step-2-label" class="text-sm font-semibold text-slate-500">Choose style</span>
-              </div>
-              <div class="h-px w-8 bg-slate-300 sm:w-16"></div>
-              <div class="flex items-center gap-3" id="step-3">
-                <span id="step-3-circle" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-500">3</span>
-                <span id="step-3-label" class="text-sm font-semibold text-slate-500">Get result</span>
-              </div>
+        <!-- Form -->
+        <form id="restageForm" class="space-y-6">
+          <div
+            id="dropZone"
+            class="group relative cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-white px-6 py-14 text-center transition-all hover:border-indigo-400 hover:bg-indigo-50/30 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-200"
+            role="button"
+            tabindex="0"
+            aria-label="Upload room photo"
+            aria-describedby="uploadHelpText"
+          >
+            <input id="imageInput" name="image" type="file" accept="image/*" class="hidden" />
+            <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-lg transition-transform group-hover:scale-105">
+              <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M12 16V8" stroke-linecap="round" />
+                <path d="m8.5 11.5 3.5-3.5 3.5 3.5" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M4 16.5A3.5 3.5 0 0 0 7.5 20h9A3.5 3.5 0 0 0 20 16.5" stroke-linecap="round" />
+              </svg>
             </div>
+            <p class="text-xl font-bold text-slate-800">Drop room photo here</p>
+            <p id="uploadHelpText" class="mt-2 text-sm text-slate-500">PNG / JPG • up to 15 MB • or click to browse</p>
           </div>
 
-          <form id="restageForm" class="space-y-6">
-            <div
-              id="dropZone"
-              class="group relative cursor-pointer overflow-hidden rounded-3xl border-2 border-dashed border-slate-300 bg-gradient-to-b from-slate-50 to-white px-6 py-12 text-center transition hover:border-slate-500 focus-within:border-slate-600 focus-within:ring-2 focus-within:ring-slate-300"
-              role="button"
-              tabindex="0"
-              aria-label="Upload room photo"
-              aria-describedby="uploadHelpText"
+          <div class="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <span class="rounded-full border border-slate-200 bg-white px-3 py-1">Good lighting</span>
+            <span class="rounded-full border border-slate-200 bg-white px-3 py-1">Show full room</span>
+            <span class="rounded-full border border-slate-200 bg-white px-3 py-1">Avoid heavy blur</span>
+          </div>
+
+          <div id="previewWrap" class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <img id="previewImage" alt="Uploaded room preview" class="h-auto max-h-[460px] w-full object-cover" />
+          </div>
+
+          <fieldset class="space-y-3">
+            <legend class="text-sm font-semibold text-slate-700">Interior style</legend>
+            <input id="styleSelect" name="user_style" type="hidden" value="Modern" />
+            <div id="styleCards" class="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Choose interior style">
+              <div class="col-span-full flex items-center justify-center py-8 text-sm text-slate-400">
+                <div class="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600 mr-3"></div>
+                Loading styles...
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+            <div>
+              <p class="mb-2 text-sm font-semibold text-slate-700">Selected style</p>
+              <div id="selectedStyleLabel" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 font-medium text-slate-800">Modern</div>
+              <p id="selectedStyleLive" class="sr-only" aria-live="polite">Selected style: Modern</p>
+            </div>
+            <button
+              id="generateBtn"
+              type="submit"
+              class="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-8 text-base font-bold text-white shadow-lg shadow-indigo-200 transition-all hover:bg-indigo-500 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-indigo-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
             >
-              <div class="pointer-events-none absolute left-1/2 top-0 h-24 w-24 -translate-x-1/2 rounded-full bg-slate-200/50 blur-2xl"></div>
-              <input id="imageInput" name="image" type="file" accept="image/*" class="hidden" />
-              <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-lg shadow-slate-300">
-                <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <path d="M12 16V8" stroke-linecap="round" />
-                  <path d="m8.5 11.5 3.5-3.5 3.5 3.5" stroke-linecap="round" stroke-linejoin="round" />
-                  <path d="M4 16.5A3.5 3.5 0 0 0 7.5 20h9A3.5 3.5 0 0 0 20 16.5" stroke-linecap="round" />
-                </svg>
-              </div>
-              <p class="text-xl font-bold text-slate-800">Drop room photo here</p>
-              <p id="uploadHelpText" class="mt-2 text-sm text-slate-500">PNG/JPG • up to 15MB • click to browse</p>
+              <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span id="generateBtnText">Generate Magic</span>
+            </button>
+          </div>
+        </form>
+
+        <p id="statusText" class="mt-4 hidden rounded-xl border px-4 py-3 text-sm" aria-live="polite" role="status"></p>
+
+        <!-- Before / After Result -->
+        <section class="mt-12">
+          <div class="mb-4 flex items-center justify-between">
+            <h2 class="text-xl font-black text-slate-900">Before / After</h2>
+            <span class="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-bold uppercase tracking-widest text-slate-400">Live comparison</span>
+          </div>
+
+          <div id="resultEmpty" class="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center shadow-sm">
+            <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-xl text-slate-400">⌂</div>
+            <p class="text-base font-semibold text-slate-800">Your staged result will appear here</p>
+            <p class="mt-1 text-sm text-slate-500">Upload a room and click Generate Magic.</p>
+          </div>
+
+          <div id="resultLoading" class="hidden rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
+            <div class="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-slate-200 border-t-indigo-600"></div>
+            <p class="text-base font-semibold text-slate-800">Generating your renovation...</p>
+            <p class="mt-1 text-sm text-slate-500">Usually takes under a minute.</p>
+          </div>
+
+          <section id="resultSection" class="hidden">
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
+              <img-comparison-slider class="h-full w-full" value="50">
+                <img id="beforeImage" slot="first" alt="Before renovation" />
+                <img id="afterImage" slot="second" alt="After renovation" />
+              </img-comparison-slider>
             </div>
-
-            <div class="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <span class="rounded-full border border-slate-200 bg-white px-3 py-1">Good lighting</span>
-              <span class="rounded-full border border-slate-200 bg-white px-3 py-1">Show full room</span>
-              <span class="rounded-full border border-slate-200 bg-white px-3 py-1">Avoid heavy blur</span>
+            <div class="mt-4 flex flex-wrap items-center gap-3">
+              <a id="downloadResultBtn" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Open result image
+              </a>
+              <span class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                Geometry preserved with ControlNet
+              </span>
             </div>
-
-            <div id="previewWrap" class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <img id="previewImage" alt="Uploaded room preview" class="h-auto max-h-[460px] w-full object-cover" />
-            </div>
-
-            <fieldset class="space-y-3">
-              <legend class="text-sm font-semibold text-slate-700">Interior style</legend>
-              <input id="styleSelect" name="user_style" type="hidden" value="Modern" />
-              <div id="styleCards" class="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Choose interior style">
-                <!-- Style cards loaded dynamically from /api/styles -->
-                <div class="col-span-full flex items-center justify-center py-6 text-sm text-slate-400">
-                  Loading styles...
-                </div>
-              </div>
-            </fieldset>
-
-            <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
-              <div>
-                <p class="mb-2 block text-sm font-semibold text-slate-700">Selected style</p>
-                <div id="selectedStyleLabel" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-800">Modern</div>
-                <p id="selectedStyleLive" class="sr-only" aria-live="polite">Selected style: Modern</p>
-              </div>
-              <button
-                id="generateBtn"
-                type="submit"
-                class="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-slate-900 px-8 text-base font-semibold text-white shadow-xl shadow-slate-300 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <path d="M12 3v3" stroke-linecap="round" />
-                  <path d="M12 18v3" stroke-linecap="round" />
-                  <path d="M3 12h3" stroke-linecap="round" />
-                  <path d="M18 12h3" stroke-linecap="round" />
-                  <path d="m6.4 6.4 2.1 2.1" stroke-linecap="round" />
-                  <path d="m15.5 15.5 2.1 2.1" stroke-linecap="round" />
-                  <path d="m17.6 6.4-2.1 2.1" stroke-linecap="round" />
-                  <path d="m8.5 15.5-2.1 2.1" stroke-linecap="round" />
-                </svg>
-                <span id="generateBtnText">Generate Magic</span>
-              </button>
-            </div>
-          </form>
-
-          <p id="statusText" class="mt-4 hidden rounded-xl border px-4 py-3 text-sm" aria-live="polite" role="status"></p>
-
-          <section class="mt-10">
-            <div class="mb-3 flex items-center justify-between">
-              <h2 class="text-xl font-bold">Before / After</h2>
-              <div class="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Live comparison
-              </div>
-            </div>
-
-            <div id="resultEmpty" class="rounded-2xl border border-slate-200 bg-slate-50 px-6 py-12 text-center shadow-sm">
-              <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white text-slate-600 shadow-sm">⌂</div>
-              <p class="text-base font-semibold text-slate-800">Your staged result will appear here</p>
-              <p class="mt-1 text-sm text-slate-500">Upload a room and click Generate Magic.</p>
-            </div>
-
-            <div id="resultLoading" class="hidden rounded-2xl border border-slate-200 bg-white px-6 py-10 text-center shadow-sm">
-              <div class="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-slate-300 border-t-slate-800"></div>
-              <p class="text-base font-semibold text-slate-800">Generating your renovation...</p>
-              <p class="mt-1 text-sm text-slate-500">Usually takes under a minute.</p>
-            </div>
-
-            <section id="resultSection" class="hidden">
-              <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg shadow-slate-200/60">
-                <img-comparison-slider class="h-full w-full" value="50">
-                  <img id="beforeImage" slot="first" alt="Before renovation" />
-                  <img id="afterImage" slot="second" alt="After renovation" />
-                </img-comparison-slider>
-              </div>
-              <div class="mt-4 flex flex-wrap items-center gap-3">
-                <a id="downloadResultBtn" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800">
-                  Open result image
-                </a>
-                <span class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Geometry preserved with ControlNet
-                </span>
-              </div>
-            </section>
           </section>
+        </section>
 
-          <!-- ─── Why Choose Us — Trust & Features ─────────────── -->
-          <div id="trustCards" class="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      </div>
+    </main>
 
-            <!-- FREE TRIAL — Hero Card -->
-            <div class="relative overflow-hidden rounded-2xl border-2 border-emerald-400 bg-gradient-to-br from-emerald-50 via-white to-emerald-50 p-6 shadow-lg shadow-emerald-100/60 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-200/60 group sm:col-span-2 lg:col-span-1">
-              <div class="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-emerald-200/40 blur-2xl"></div>
-              <div class="absolute right-3 top-3">
-                <span class="inline-flex items-center rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm">3 Free Renders</span>
-              </div>
-              <div class="flex flex-col items-center text-center">
-                <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 transition-colors group-hover:bg-emerald-200">
-                  <svg class="h-7 w-7 text-emerald-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
-                  </svg>
-                </div>
-                <h3 class="text-lg font-black text-slate-900">Free Trial</h3>
-                <p class="mt-1.5 text-sm leading-relaxed text-slate-600">3 free AI room generations.<br /><span class="font-semibold text-emerald-600">No credit card needed.</span></p>
-              </div>
+    <!-- ─── TRUST & FEATURES ─────────────────────────────────── -->
+    <section class="bg-white dot-pattern">
+      <div class="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+        <div class="mb-10 text-center">
+          <h2 class="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">Why Realtors Choose Us</h2>
+          <p class="mt-2 text-base text-slate-500">Everything you need to stage listings faster and close deals.</p>
+        </div>
+
+        <div id="trustCards" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <!-- FREE TRIAL — Accent Card -->
+          <div class="relative overflow-hidden rounded-2xl border-2 border-emerald-400/60 bg-gradient-to-br from-emerald-50 via-white to-emerald-50 p-6 shadow-lg shadow-emerald-100/40 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl group">
+            <div class="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-emerald-200/40 blur-2xl"></div>
+            <div class="absolute right-3 top-3">
+              <span class="inline-flex items-center rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm">3 Free</span>
             </div>
-
-            <!-- No Signup Required -->
-            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-slate-200/60 group">
-              <div class="flex flex-col items-center text-center">
-                <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 transition-colors group-hover:bg-slate-200">
-                  <svg class="h-7 w-7 text-slate-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                  </svg>
-                </div>
-                <h3 class="text-lg font-black text-slate-900">No Signup</h3>
-                <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Upload & generate instantly.<br />Zero friction, zero barriers.</p>
+            <div class="flex flex-col items-center text-center">
+              <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 transition-colors group-hover:bg-emerald-200">
+                <svg class="h-7 w-7 text-emerald-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
+                </svg>
               </div>
+              <h3 class="text-lg font-black text-slate-900">Free Trial</h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-slate-600">3 free AI room renders.<br /><span class="font-semibold text-emerald-600">No credit card.</span></p>
             </div>
+          </div>
 
-            <!-- Lightning Fast -->
-            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-slate-200/60 group">
-              <div class="flex flex-col items-center text-center">
-                <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 transition-colors group-hover:bg-amber-100">
-                  <svg class="h-7 w-7 text-slate-700 group-hover:text-amber-600 transition-colors" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                  </svg>
-                </div>
-                <h3 class="text-lg font-black text-slate-900">Lightning Fast</h3>
-                <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Results in under 60 seconds.<br />No waiting around.</p>
+          <!-- No Signup -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg group">
+            <div class="flex flex-col items-center text-center">
+              <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 transition-colors group-hover:bg-indigo-100">
+                <svg class="h-7 w-7 text-slate-700 transition-colors group-hover:text-indigo-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
               </div>
+              <h3 class="text-lg font-black text-slate-900">No Signup</h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Upload & generate instantly.<br />Zero friction, zero barriers.</p>
             </div>
+          </div>
 
-            <!-- Realtor-Ready Output -->
-            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-slate-200/60 group">
-              <div class="flex flex-col items-center text-center">
-                <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 transition-colors group-hover:bg-blue-100">
-                  <svg class="h-7 w-7 text-slate-700 group-hover:text-blue-600 transition-colors" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                  </svg>
-                </div>
-                <h3 class="text-lg font-black text-slate-900">Listing-Ready</h3>
-                <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Professional MLS-quality images.<br />Ready for real estate listings.</p>
+          <!-- Lightning Fast -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg group">
+            <div class="flex flex-col items-center text-center">
+              <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 transition-colors group-hover:bg-amber-100">
+                <svg class="h-7 w-7 text-slate-700 transition-colors group-hover:text-amber-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
               </div>
+              <h3 class="text-lg font-black text-slate-900">Lightning Fast</h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-slate-600">Results in under 60 seconds.<br />No waiting around.</p>
             </div>
+          </div>
 
+          <!-- Listing-Ready -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg group">
+            <div class="flex flex-col items-center text-center">
+              <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 transition-colors group-hover:bg-blue-100">
+                <svg class="h-7 w-7 text-slate-700 transition-colors group-hover:text-blue-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+              </div>
+              <h3 class="text-lg font-black text-slate-900">Listing-Ready</h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-slate-600">MLS-quality images.<br />Ready for real estate listings.</p>
+            </div>
           </div>
         </div>
-      </section>
-    </main>
+      </div>
+    </section>
+
+    <!-- ─── FOOTER ───────────────────────────────────────────── -->
+    <footer class="border-t border-slate-200 bg-slate-50">
+      <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+        <div class="flex flex-col items-center justify-between gap-4 sm:flex-row">
+          <div class="flex items-center gap-2 text-sm font-bold text-slate-600">
+            <span class="flex h-6 w-6 items-center justify-center rounded-md bg-slate-900 text-[10px] text-white">⌂</span>
+            AI Room Renovator
+          </div>
+          <p class="text-xs text-slate-400">
+            &copy; 2025 AI Room Renovator. Virtual staging powered by AI.
+          </p>
+          <div class="flex items-center gap-4 text-xs text-slate-400">
+            <a href="/admin" class="transition hover:text-slate-600">Admin</a>
+            <span class="text-slate-200">|</span>
+            <span>Built with Replicate + ControlNet</span>
+          </div>
+        </div>
+      </div>
+    </footer>
 
     <script src="./script.js"></script>
   </body>
