@@ -1,0 +1,33 @@
+{
+  "name": "ai-room-renovator",
+  "version": "2.0.0",
+  "type": "module",
+  "description": "MVP web app for AI virtual staging with admin panel, before/after slider",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "@adminjs/express": "^6.1.1",
+    "@adminjs/passwords": "^4.0.0",
+    "@adminjs/prisma": "^5.0.4",
+    "@adminjs/sequelize": "^4.1.1",
+    "@prisma/client": "^7.4.0",
+    "adminjs": "^7.8.17",
+    "bcryptjs": "^3.0.3",
+    "connect-session-sequelize": "^8.0.5",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-formidable": "^1.2.0",
+    "express-session": "^1.19.0",
+    "multer": "^2.0.2",
+    "replicate": "^1.4.0",
+    "sequelize": "^6.37.7",
+    "sqlite3": "^5.1.7"
+  },
+  "devDependencies": {
+    "prisma": "^7.4.0"
+  }
+}

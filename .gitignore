@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Database
+data.db
+data.db-journal
+
+# Generated / build artifacts
+.adminjs/
+*.bak
+
+# Playwright MCP logs & screenshots
+.playwright-mcp/
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# IDE (keep .vscode/mcp.json for project MCP config)
+.vscode/*
+!.vscode/mcp.json
+!.vscode/tasks.json
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Legacy
+/generated/prisma
