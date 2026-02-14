@@ -123,11 +123,11 @@ function updateFlowStep(activeStep) {
     }
 
     if (step <= activeStep) {
-      circle.className = 'flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white shadow-sm';
+      circle.className = 'flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white';
       label.className = 'text-sm font-semibold text-slate-900';
     } else {
-      circle.className = 'flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-400';
-      label.className = 'text-sm font-semibold text-slate-400';
+      circle.className = 'flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-500';
+      label.className = 'text-sm font-semibold text-slate-500';
     }
   }
 }
