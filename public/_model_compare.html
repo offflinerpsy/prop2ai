@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head><title>Model Comparison</title></head>
+<body style="margin:0;background:#111;color:#fff;font-family:sans-serif;padding:20px">
+<h2>Model Comparison — Same Room, Same Style (Modern)</h2>
+<p style="color:#888">Original: Unsplash room with large windows and natural light</p>
+<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:start">
+  <div style="flex:1;min-width:280px">
+    <h3 style="color:#6ee7b7">ORIGINAL</h3>
+    <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=500&q=70" style="width:100%;border:2px solid #444;border-radius:8px" />
+  </div>
+  <div style="flex:1;min-width:280px">
+    <h3 style="color:#fbbf24">🎨 Fast Restyle (img2img, strength=0.5)</h3>
+    <img src="https://replicate.delivery/xezq/4ZSlroekc51HGyfmwjQtlDLEOQRa24QxhW4ofHRSAc4bJpPsA/out.png" style="width:100%;border:2px solid #fbbf24;border-radius:8px" />
+    <p style="font-size:12px;color:#888">⚡ 5.1s | ~$0.055 | Creative but may shift geometry</p>
+  </div>
+  <div style="flex:1;min-width:280px">
+    <h3 style="color:#60a5fa">🏗️ ControlNet Hough (M-LSD lines)</h3>
+    <img src="https://replicate.delivery/yhqm/iRoIq8xnferv9UvrtZVUyrgdZz1bTtdDHiAkmUoLRy1eIpPsA/output_0.png" style="width:100%;border:2px solid #60a5fa;border-radius:8px" />
+    <p style="font-size:12px;color:#888">🏗️ 22.6s | ~$0.008 | Preserves walls, windows, lines</p>
+  </div>
+</div>
+<h3 style="margin-top:30px">Checklist</h3>
+<ul style="color:#ccc;line-height:2">
+  <li>Windows position & shape</li>
+  <li>Wall angles & proportions</li>
+  <li>Floor/ceiling lines</li>
+  <li>Room depth & perspective</li>
+  <li>Furniture placement realism</li>
+</ul>
+</body>
+</html>

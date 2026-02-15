@@ -89,7 +89,7 @@
               </div>
               <div class="rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-2.5">
                 <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Engine</p>
-                <p class="mt-0.5 text-sm font-bold text-slate-700">AI + ControlNet</p>
+                <p class="mt-0.5 text-sm font-bold text-slate-700">AI Restaging</p>
               </div>
             </div>
           </div>
@@ -140,7 +140,7 @@
               <div class="h-px w-8 bg-slate-300 sm:w-16"></div>
               <div class="flex items-center gap-3" id="step-2">
                 <span id="step-2-circle" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-500">2</span>
-                <span id="step-2-label" class="text-sm font-semibold text-slate-500">Choose style</span>
+                <span id="step-2-label" class="text-sm font-semibold text-slate-500">What to fix</span>
               </div>
               <div class="h-px w-8 bg-slate-300 sm:w-16"></div>
               <div class="flex items-center gap-3" id="step-3">
@@ -160,7 +160,7 @@
               aria-describedby="uploadHelpText"
             >
               <div class="pointer-events-none absolute left-1/2 top-0 h-24 w-24 -translate-x-1/2 rounded-full bg-slate-200/50 blur-2xl"></div>
-              <input id="imageInput" name="image" type="file" accept="image/*" class="hidden" />
+              <input id="imageInput" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" />
               <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-lg shadow-slate-300">
                 <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.8">
                   <path d="M12 16V8" stroke-linecap="round" />
@@ -169,13 +169,61 @@
                 </svg>
               </div>
               <p class="text-xl font-bold text-slate-800">Drop room photo here</p>
-              <p id="uploadHelpText" class="mt-2 text-sm text-slate-500">PNG/JPG • up to 15MB • click to browse</p>
+              <p id="uploadHelpText" class="mt-2 text-sm text-slate-500">PNG/JPG/WebP • up to 15MB • click to browse • <strong>Ctrl+V to paste</strong></p>
+            </div>
+
+            <!-- URL & Zillow input -->
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div class="relative">
+                <input
+                  id="imageUrlInput"
+                  type="url"
+                  placeholder="Paste image URL here..."
+                  class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pr-20 text-sm text-slate-800 placeholder-slate-400 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
+                />
+                <button
+                  id="loadUrlBtn"
+                  type="button"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-700"
+                >
+                  Load
+                </button>
+              </div>
+              <div class="relative">
+                <input
+                  id="zillowUrlInput"
+                  type="url"
+                  placeholder="Paste Zillow listing URL..."
+                  class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pr-24 text-sm text-slate-800 placeholder-slate-400 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
+                />
+                <button
+                  id="loadZillowBtn"
+                  type="button"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-500"
+                >
+                  <span id="zillowBtnText">Zillow</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Zillow photo picker (hidden by default) -->
+            <div id="zillowPicker" class="hidden rounded-2xl border border-blue-200 bg-blue-50/50 p-4">
+              <div class="mb-3 flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900" id="zillowAddress">Zillow Photos</h3>
+                  <p class="text-xs text-slate-500" id="zillowPhotoCount">Select a photo to use</p>
+                </div>
+                <button id="closeZillowPicker" type="button" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-50">Close</button>
+              </div>
+              <div id="zillowPhotosGrid" class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 max-h-64 overflow-y-auto rounded-xl"></div>
             </div>
 
             <div class="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
               <span class="rounded-full border border-slate-200 bg-white px-3 py-1">Good lighting</span>
               <span class="rounded-full border border-slate-200 bg-white px-3 py-1">Show full room</span>
               <span class="rounded-full border border-slate-200 bg-white px-3 py-1">Avoid heavy blur</span>
+              <span class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-600">Ctrl+V to paste</span>
+              <span class="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-blue-600">Zillow links</span>
             </div>
 
             <div id="previewWrap" class="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -183,15 +231,19 @@
             </div>
 
             <fieldset class="space-y-3">
-              <legend class="text-sm font-semibold text-slate-700">Interior style</legend>
-              <input id="styleSelect" name="user_style" type="hidden" value="Modern" />
-              <div id="styleCards" class="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Choose interior style">
+              <legend class="text-sm font-semibold text-slate-700">What do you need?</legend>
+              <input id="styleSelect" name="user_style" type="hidden" value="Quick Clean" />
+              <div id="styleCards" class="grid gap-2 grid-cols-2 sm:grid-cols-4" role="radiogroup" aria-label="Choose what to do with this room">
                 <!-- Style cards loaded dynamically from /api/styles -->
                 <div class="col-span-full flex items-center justify-center py-6 text-sm text-slate-400">
                   Loading styles...
                 </div>
               </div>
             </fieldset>
+
+            <!-- Image quality indicator (shown after upload) -->
+            <div id="imageQualityInfo" class="hidden rounded-xl border px-4 py-3 text-sm"></div>
+            <input id="modelSelect" name="model_id" type="hidden" value="" />
 
             <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
               <div>
@@ -253,7 +305,7 @@
                   Open result image
                 </a>
                 <span class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Geometry preserved with ControlNet
+                  AI-generated result
                 </span>
               </div>
             </section>
@@ -330,7 +382,7 @@
         <div class="flex items-center gap-4 text-xs text-slate-400">
           <a href="/admin" class="transition hover:text-slate-600">Admin</a>
           <span class="text-slate-200">·</span>
-          <span>Replicate + ControlNet</span>
+          <span>Powered by Replicate AI</span>
         </div>
       </div>
     </footer>

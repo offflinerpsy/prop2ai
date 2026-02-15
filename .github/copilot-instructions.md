@@ -1,5 +1,21 @@
 # Project Instructions
 
+## CRITICAL: Never kill all node.exe processes
+
+**ABSOLUTE BAN.** This project runs `node server.js` on port 3000. When you need to restart it:
+
+```powershell
+# CORRECT — kill ONLY the server on port 3000:
+$pid = (Get-NetTCPConnection -LocalPort 3000 -ErrorAction SilentlyContinue | Where-Object State -eq Listen).OwningProcess; if ($pid) { Stop-Process -Id $pid -Force }; Start-Sleep -Seconds 1; node server.js
+
+# FORBIDDEN — this kills ALL node.exe including MCP servers:
+# taskkill /F /IM node.exe        ← NEVER DO THIS
+# Stop-Process -Name node         ← NEVER DO THIS
+# kill -9 $(pgrep node)           ← NEVER DO THIS
+```
+
+MCP servers (openmemory, ddg-search, memory, context7, playwright, figma, v0, sequential-thinking) all run as node.exe. Killing all node.exe crashes every MCP server in every VS Code window system-wide.
+
 ## v0 for UI/UX Work
 
 When the task is related to visual design, UX refinement, layout hierarchy, component composition, or Tailwind styling:
