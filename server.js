@@ -1105,89 +1105,91 @@ async function seedDefaults() {
       console.log('✓ FLUX Canny/Fill Pro models seeded (inactive)');
     }
 
-    // ═══ STYLES: FLUX Depth Pro optimized prompts ═══
-    // Research-backed: natural language, camera specs, spatial anchors, no negative prompts
-    // Guidance: 15-28 (FLUX 1-100 scale), Steps: 28-35 (optimal for quality/speed)
-    // Format: "Global → Local" — [Shot Type] + [Interior Style] + [Specific Items] + [Materials] + [Lighting] + [Camera]
+    // ═══ STYLES: FLUX Depth Pro — ROOM-TYPE AGNOSTIC PROMPTS ═══
+    // CRITICAL: prompts must NEVER specify room type or specific furniture
+    // The model sees the depth map but uses the TEXT to decide WHAT to render
+    // If prompt says "sofa" and input is a garage → model renders a sofa in a garage shape = disaster
+    // Instead: describe the TRANSFORMATION, not the TARGET ROOM TYPE
+    // Guidance: 2-10 for preservation, 10-20 for moderate changes, 20-30 for heavy transformation
+    const ANCHOR = 'Preserve the exact same room type, room purpose, architectural layout, walls, ceiling, floor plan, windows, and doors';
     const CAMERA = 'Shot on Phase One XF, 24mm wide-angle lens, f/8, perspective corrected, straight vertical lines';
-    const LIGHT_DAY = 'Soft natural afternoon sunlight through windows, global illumination, realistic contact shadows on the floor';
-    const LIGHT_WARM = 'Warm ambient 3000K lighting, softened shadows, natural diffused daylight from windows';
+    const LIGHT = 'Natural daylight, realistic shadows';
 
     await Style.bulkCreate([
       {
         name: 'Quick Clean', slug: 'quick-clean', order: 1,
-        prompt: `A professional architectural photograph of this same residential room after a thorough deep cleaning. All clutter, personal items, trash and scattered objects have been removed. Clean organized surfaces, tidy floors with natural grain visible, spotless walls in the same existing color. Same furniture arrangement preserved exactly in place. ${LIGHT_DAY}. ${CAMERA}.`,
+        prompt: `A professional real estate photograph of this exact same space, clean and tidy. All clutter, trash, debris, and scattered personal items have been removed. Surfaces are clean and organized. Floors are swept and clean. Walls are the same color, undamaged. ${ANCHOR}. ${LIGHT}. ${CAMERA}.`,
         negativePrompt: '', additionalPrompt: '',
         description: 'Remove clutter, trash & stains — keep everything else',
-        extraParams: JSON.stringify({ output_format: 'jpg' }),
-        guidanceScale: 15, steps: 28,
+        extraParams: JSON.stringify({ output_format: 'jpg', prompt_upsampling: false }),
+        guidanceScale: 7, steps: 28,
         isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Fresh Walls', slug: 'fresh-walls', order: 2,
-        prompt: `A professional architectural photograph of this same room with freshly painted smooth walls in a warm neutral light beige tone. Perfect clean paint job with no scuffs, nail holes, marks or damage visible. Clean white painted baseboards. Same furniture layout and arrangement preserved exactly. Polished clean surfaces throughout. ${LIGHT_DAY}. ${CAMERA}.`,
+        prompt: `A professional real estate photograph of this exact same space with freshly painted clean walls in a warm neutral light beige tone. No scuffs, marks, nail holes, or damage visible on any wall. Same room type, same layout, same floor, same ceiling. ${ANCHOR}. ${LIGHT}. ${CAMERA}.`,
         negativePrompt: '', additionalPrompt: '',
-        description: 'Clean & repaint walls same color — hide damage & marks',
-        extraParams: JSON.stringify({ output_format: 'jpg' }),
-        guidanceScale: 18, steps: 30,
+        description: 'Clean & repaint walls — hide damage & marks',
+        extraParams: JSON.stringify({ output_format: 'jpg', prompt_upsampling: false }),
+        guidanceScale: 10, steps: 28,
         isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Repaint & Light', slug: 'repaint-light', order: 3,
-        prompt: `A professional architectural photograph of this same room with walls freshly painted in a warm modern greige tone and updated modern lighting. Recessed LED ceiling lights and a brushed nickel modern pendant fixture provide bright even warm illumination. Clean paint lines, modern light switches. Same furniture layout preserved. ${LIGHT_WARM}. ${CAMERA}.`,
+        prompt: `A professional real estate photograph of this exact same space with freshly painted walls in a warm modern greige tone and updated ceiling lighting appropriate for this type of room. Modern light fixtures, clean paint lines. ${ANCHOR}. Same room purpose and character. ${LIGHT}. ${CAMERA}.`,
         negativePrompt: '', additionalPrompt: '',
         description: 'Fresh neutral wall color + modern lighting fixtures',
-        extraParams: JSON.stringify({ output_format: 'jpg' }),
-        guidanceScale: 22, steps: 30,
+        extraParams: JSON.stringify({ output_format: 'jpg', prompt_upsampling: false }),
+        guidanceScale: 12, steps: 28,
         isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Empty & Renovated', slug: 'empty-renovated', order: 4,
-        prompt: `A professional architectural photograph of a completely empty freshly renovated room with absolutely no furniture. Pristine white painted walls, refinished light oak hardwood floors with clean satin finish and visible natural grain. Modern white baseboards flush against the walls. Recessed LED ceiling lights. Bright airy atmosphere with sunlight streaming through clean windows. Move-in ready condition. ${LIGHT_DAY}. ${CAMERA}.`,
+        prompt: `A professional real estate photograph of this same type of space, completely emptied of all furniture and objects, freshly renovated. Clean painted walls, clean floors appropriate for this type of room. Modern baseboards, updated lighting. Bright, clean, move-in ready. ${ANCHOR}. ${LIGHT}. ${CAMERA}.`,
         negativePrompt: '', additionalPrompt: '',
         description: 'Show empty room after renovation — clean & move-in ready',
-        extraParams: JSON.stringify({ output_format: 'jpg' }),
-        guidanceScale: 25, steps: 32,
+        extraParams: JSON.stringify({ output_format: 'jpg', prompt_upsampling: false }),
+        guidanceScale: 15, steps: 30,
         isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Basic Staging', slug: 'basic-staging', order: 5,
-        prompt: `A professional architectural photograph of a tastefully staged living space. A low-profile modern linen sofa in warm greige sits centrally, grounded on the floor, paired with a round walnut coffee table with tapered legs. A soft cream wool area rug anchors the seating area on the floor. Two matching ceramic table lamps on simple side tables. Clean minimal arrangement, nothing excessive. ${LIGHT_WARM}. ${CAMERA}.`,
+        prompt: `A professional real estate photograph of this same type of space, tastefully staged with minimal furniture and decor appropriate for this room's purpose. A few essential pieces of furniture that belong in this type of room, clean and inviting. Neutral tones, nothing excessive. ${ANCHOR}. Do not change the room type. ${LIGHT}. ${CAMERA}.`,
         negativePrompt: '', additionalPrompt: '',
-        description: 'Add essential furniture to empty room — clean & inviting',
-        extraParams: JSON.stringify({ output_format: 'jpg' }),
-        guidanceScale: 25, steps: 32,
+        description: 'Add essential furniture appropriate for this space',
+        extraParams: JSON.stringify({ output_format: 'jpg', prompt_upsampling: false }),
+        guidanceScale: 18, steps: 30,
         isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Full Staging', slug: 'full-staging', order: 6,
-        prompt: `A professional architectural photograph of a magazine-quality professionally staged luxury interior. An elegant ivory boucle fabric sectional sofa grounded on the floor, paired with a honed travertine coffee table. A large statement abstract art piece hangs flush against the wall. Layered textiles — cashmere throw, linen accent pillows. A tall indoor monstera plant in a ceramic pot. Coordinated brass accent lighting and table lamps. ${LIGHT_WARM}. ${CAMERA}.`,
+        prompt: `A professional real estate photograph of this same type of space, professionally staged at a luxury magazine-quality level with furniture, decor, and accessories all appropriate for this room's purpose. Layered textiles, coordinated accent pieces, designer-level arrangement. Everything must belong in this type of room. ${ANCHOR}. Do not change the room type. ${LIGHT}. ${CAMERA}.`,
         negativePrompt: '', additionalPrompt: '',
         description: 'Full professional staging — furniture, decor, art, plants',
-        extraParams: JSON.stringify({ output_format: 'jpg' }),
-        guidanceScale: 28, steps: 35,
+        extraParams: JSON.stringify({ output_format: 'jpg', prompt_upsampling: false }),
+        guidanceScale: 20, steps: 32,
         isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Renovation Preview', slug: 'renovation-preview', order: 7,
-        prompt: `A professional architectural photograph of a beautifully renovated modern interior. New wide-plank white oak hardwood floors with visible grain, fresh crisp white painted walls. Quartz waterfall countertops with subtle grey veining. Modern matte black cabinet hardware. Recessed LED lighting throughout. Clean subway tile backsplash. Brushed brass pendant fixtures above the island. ${LIGHT_WARM}. ${CAMERA}.`,
+        prompt: `A professional real estate photograph of this same type of space after a beautiful modern renovation. Updated flooring, fresh painted walls, modern lighting, and finishes all appropriate for this type of room. Contemporary clean lines, bright and well-maintained. ${ANCHOR}. Do not change the room into a different type of room. ${LIGHT}. ${CAMERA}.`,
         negativePrompt: '', additionalPrompt: '',
         description: 'Show what room looks like after full renovation',
-        extraParams: JSON.stringify({ output_format: 'jpg' }),
-        guidanceScale: 28, steps: 35,
+        extraParams: JSON.stringify({ output_format: 'jpg', prompt_upsampling: false }),
+        guidanceScale: 20, steps: 32,
         isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Curb Appeal', slug: 'curb-appeal', order: 8,
-        prompt: 'A professional architectural photograph of a house exterior with excellent curb appeal. Freshly painted crisp white trim, well-maintained emerald green lawn, neatly trimmed boxwood hedges, clean pressure-washed concrete driveway. Welcoming covered front porch with potted ferns. Modern matte black house numbers. Warm path lighting along the walkway. Colorful seasonal flower beds with fresh mulch. Blue sky, golden hour warm afternoon sunlight. Shot on Phase One XF, 24mm, f/8, perspective corrected.',
+        prompt: `A professional real estate photograph of this same building exterior with improved curb appeal. Fresh paint on trim, well-maintained landscaping with green lawn and trimmed hedges, clean driveway and walkway, welcoming entrance. Same house structure and architecture preserved exactly. Blue sky, warm afternoon sunlight. ${CAMERA}.`,
         negativePrompt: '', additionalPrompt: '',
         description: 'Improve exterior — landscaping, paint, curb appeal',
-        extraParams: JSON.stringify({ output_format: 'jpg' }),
-        guidanceScale: 25, steps: 32,
+        extraParams: JSON.stringify({ output_format: 'jpg', prompt_upsampling: false }),
+        guidanceScale: 18, steps: 30,
         isActive: true, modelId: primaryModel.id,
       },
     ]);
-    console.log('✓ 8 task-based styles seeded → FLUX Depth Pro (research-backed prompts)');
+    console.log('✓ 8 room-type-agnostic styles seeded → FLUX Depth Pro');
   }
 
   // Seed default settings
