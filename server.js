@@ -7,6 +7,7 @@ import connectSessionSequelize from 'connect-session-sequelize';
 import bcrypt from 'bcryptjs';
 import Replicate from 'replicate';
 import { JSDOM } from 'jsdom';
+import sharp from 'sharp';
 
 import { sequelize, User, Style, SiteBlock, Setting, Generation, MenuLink, ReplicateModel } from './models/index.js';
 import { buildAdmin } from './admin/index.js';
@@ -29,7 +30,19 @@ const upload = multer({
   },
 });
 
-app.use(cors());
+// CORS: only allow same-origin and configured origins
+const serverPort = process.env.PORT || 3000;
+const allowedOrigins = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(',')
+  : [`http://localhost:${serverPort}`, `http://127.0.0.1:${serverPort}`];
+app.use(cors({
+  origin: (origin, cb) => {
+    // Allow requests with no origin (same-origin, curl, mobile apps)
+    if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+    cb(new Error('Not allowed by CORS'));
+  },
+  credentials: true,
+}));
 app.use(express.json({ limit: '20mb' }));
 
 // ─── Security: rate limiting (simple in-memory) ─────────────────
@@ -84,6 +97,54 @@ function isUrlSafe(url) {
 // ─── Helper: Data URI from uploaded file ─────────────────────────
 function toDataUri(file) {
   return `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+}
+
+// ─── Helper: resize image for AI model (FLUX optimal: 1024×1024) ──
+// FLUX models work best with ~1 megapixel images at multiples of 64
+async function resizeImageForModel(dataUri, targetMaxDim = 1024) {
+  try {
+    const base64Data = dataUri.split(',')[1];
+    if (!base64Data) return dataUri;
+
+    const inputBuffer = Buffer.from(base64Data, 'base64');
+    const metadata = await sharp(inputBuffer).metadata();
+
+    // If already within FLUX optimal range, skip resize
+    const maxDim = Math.max(metadata.width || 0, metadata.height || 0);
+    if (maxDim <= targetMaxDim && maxDim >= 512) {
+      console.log(`  📐 Image ${metadata.width}×${metadata.height} — already optimal, skipping resize`);
+      return dataUri;
+    }
+
+    // Calculate FLUX-compatible dimensions (multiples of 64)
+    let newWidth, newHeight;
+    if (metadata.width >= metadata.height) {
+      // Landscape or square
+      newWidth = targetMaxDim;
+      newHeight = Math.round((metadata.height / metadata.width) * targetMaxDim);
+    } else {
+      // Portrait
+      newHeight = targetMaxDim;
+      newWidth = Math.round((metadata.width / metadata.height) * targetMaxDim);
+    }
+    // Round to nearest multiple of 64
+    newWidth = Math.round(newWidth / 64) * 64;
+    newHeight = Math.round(newHeight / 64) * 64;
+    // Ensure minimum
+    newWidth = Math.max(newWidth, 512);
+    newHeight = Math.max(newHeight, 512);
+
+    const resizedBuffer = await sharp(inputBuffer)
+      .resize(newWidth, newHeight, { fit: 'fill' })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+
+    console.log(`  📐 Resized: ${metadata.width}×${metadata.height} → ${newWidth}×${newHeight} (${(resizedBuffer.length / 1024).toFixed(0)}KB)`);
+    return `data:image/jpeg;base64,${resizedBuffer.toString('base64')}`;
+  } catch (err) {
+    console.warn(`  ⚠ Image resize failed, using original: ${err.message}`);
+    return dataUri; // fallback to original
+  }
 }
 
 // ─── Helper: fetch image from URL → data URI ────────────────────
@@ -142,9 +203,10 @@ async function extractZillowPhotos(zillowUrl) {
 
   // Fetch the Zillow page
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20_000);
+  const timeout = setTimeout(() => controller.abort(), 30_000);
 
   try {
+    console.log(`📡 Fetching Zillow: ${zillowUrl.substring(0, 80)}... (zpid: ${zpid})`);
     const resp = await fetch(zillowUrl, {
       signal: controller.signal,
       headers: {
@@ -240,14 +302,38 @@ async function extractZillowPhotos(zillowUrl) {
     }
 
     // Clean URLs: strip trailing backslashes, whitespace, control chars
+    // AND upgrade to high-resolution versions
     for (const p of photos) {
       p.url = p.url.replace(/[\\\s]+$/g, '').trim();
+      // Upgrade Zillow photo URLs to high-resolution
+      // -p_d = detail (small ~400×300)
+      // -p_e = extra large (~1024×768)  
+      // -uncropped_scaled_within_1536_1152 = full res
+      // Replace any size suffix with the largest available
+      if (p.url.includes('zillowstatic.com')) {
+        // Store original for thumbnail display
+        p.thumbUrl = p.url;
+        // Upgrade to full resolution
+        p.url = p.url
+          .replace(/-p_[a-z]\./, '-uncropped_scaled_within_1536_1152.')
+          .replace(/-cc_ft_\d+\./, '-uncropped_scaled_within_1536_1152.')
+          .replace(/\.(jpg|jpeg|png)$/i, '.webp');
+      }
     }
+
+    // Filter out non-photo URLs (SVG, logos, icons, tiny assets)
+    const filtered = photos.filter(p => {
+      if (!p.url) return false;
+      if (p.url.endsWith('.svg')) return false;
+      if (p.url.includes('z-logo') || p.url.includes('favicon') || p.url.includes('icon')) return false;
+      if (p.url.includes('/static/') && !p.url.includes('/fp/')) return false;
+      return true;
+    });
 
     // Deduplicate by URL
     const seen = new Set();
-    const deduped = photos.filter(p => {
-      if (!p.url || seen.has(p.url)) return false;
+    const deduped = filtered.filter(p => {
+      if (seen.has(p.url)) return false;
       seen.add(p.url);
       return true;
     });
@@ -303,14 +389,14 @@ async function boot() {
         return null;
       },
       cookieName: 'adminjs',
-      cookiePassword: process.env.ADMIN_COOKIE_SECRET || 'super-secret-cookie-password-change-me',
+      cookiePassword: process.env.ADMIN_COOKIE_SECRET || (() => { throw new Error('ADMIN_COOKIE_SECRET env var is required'); })(),
     },
     null,
     {
       store: sessionStore,
       resave: false,
       saveUninitialized: false,
-      secret: process.env.SESSION_SECRET || 'session-secret-change-me',
+      secret: process.env.SESSION_SECRET || (() => { throw new Error('SESSION_SECRET env var is required'); })(),
       cookie: { maxAge: 24 * 60 * 60 * 1000 },
     },
   );
@@ -319,7 +405,15 @@ async function boot() {
   console.log(`✓ AdminJS mounted at ${admin.options.rootPath}`);
 
   // 4. Static files (after admin to avoid conflicts)
-  app.use(express.static('public'));
+  app.use(express.static('public', {
+    etag: false,
+    setHeaders: (res, path) => {
+      // Prevent caching of JS/HTML during development
+      if (path.endsWith('.js') || path.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      }
+    },
+  }));
 
   // ─── API Routes ──────────────────────────────────────────────
 
@@ -469,13 +563,14 @@ async function boot() {
         modelRecord = styleRecord.ReplicateModel;
       }
       if (!modelRecord) {
-        // Default: always pick img2img model (best quality)
+        // Default: pick the first active model by order (best available)
         modelRecord = await ReplicateModel.findOne({
-          where: { isActive: true, category: 'img2img' },
+          where: { isActive: true },
           order: [['order', 'ASC']],
         });
       }
       if (!modelRecord) {
+        // Absolute fallback: any active model
         modelRecord = await ReplicateModel.findOne({
           where: { isActive: true },
           order: [['order', 'ASC']],
@@ -521,6 +616,9 @@ async function boot() {
 
       const modelCategory = modelRecord?.getDataValue('category') || 'img2img';
 
+      // ── Preprocess: resize image to FLUX-optimal resolution ──
+      imageDataUri = await resizeImageForModel(imageDataUri, 1024);
+
       // ── Build input object based on model category ──
       let input = {};
 
@@ -539,22 +637,24 @@ async function boot() {
           eta,
           detect_resolution: detectResolution,
         };
-      } else if (modelCategory === 'depth') {
-        // FLUX Depth/Canny Pro models — use control_image instead of image
+      } else if (modelCategory === 'depth' || modelCategory === 'canny') {
+        // FLUX Depth/Canny Pro models — use control_image for depth/edge conditioning
+        // FLUX Depth Pro guidance range: 1-100, default 30 (per Replicate API docs)
+        // API param name is "steps" (NOT num_inference_steps), range 15-50, default 50
         input = {
-          prompt: `${prompt}, ${additionalPrompt}`,
+          prompt: prompt, // Full prompt built from DB, no need to append additionalPrompt
           control_image: imageDataUri,
-          num_inference_steps: steps,
-          guidance: guidanceScale > 10 ? guidanceScale : 30, // FLUX uses 1-100 scale
+          steps: steps,      // FLUX Depth Pro: param name is "steps" (15-50)
+          guidance: guidanceScale, // FLUX Depth Pro: 1-100 scale, default 30
           output_format: 'jpg',
         };
       } else if (modelCategory === 'inpaint') {
         // FLUX Fill Pro — inpainting/selective staging
         input = {
-          prompt: `${prompt}, ${additionalPrompt}`,
+          prompt: prompt,
           image: imageDataUri,
-          num_inference_steps: steps,
-          guidance: guidanceScale > 10 ? guidanceScale : 30,
+          steps: steps,      // FLUX Fill Pro: param name is "steps"
+          guidance: guidanceScale,
           output_format: 'jpg',
         };
       } else {
@@ -583,6 +683,26 @@ async function boot() {
       const seed = styleRecord?.getDataValue('seed');
       if (seed != null) input.seed = seed;
 
+      // ── Parameter validation: clamp values to safe ranges ──
+      if (modelCategory === 'depth' || modelCategory === 'canny' || modelCategory === 'inpaint') {
+        // FLUX Depth Pro: guidance 1-100 (default 30, per Replicate API docs)
+        if (input.guidance != null) {
+          input.guidance = Math.max(1, Math.min(100, Number(input.guidance) || 15));
+        }
+        // FLUX models: steps 15-50 (default 50)
+        if (input.steps != null) {
+          input.steps = Math.max(15, Math.min(50, Number(input.steps) || 40));
+        }
+      } else if (modelCategory === 'img2img') {
+        // SD models: guidance_scale 1-20
+        if (input.guidance_scale != null) {
+          input.guidance_scale = Math.max(1, Math.min(20, Number(input.guidance_scale) || 7.5));
+        }
+        if (input.prompt_strength != null) {
+          input.prompt_strength = Math.max(0, Math.min(1, Number(input.prompt_strength) || 0.6));
+        }
+      }
+
       // ── Create generation log entry ──
       generation = await Generation.create({
         styleName: styleRecord?.getDataValue('name') || userStyleSlug,
@@ -604,7 +724,9 @@ async function boot() {
         runTarget = `${replicateModelId}:${versionHash}`;
       }
 
-      console.log(`🚀 Running ${runTarget} for style "${styleRecord?.getDataValue('name') || userStyleSlug}"`);
+      console.log(`🚀 Running ${runTarget} for style "${styleRecord?.getDataValue('name') || userStyleSlug}" [${modelCategory}]`);
+      console.log(`   Params: guidance=${input.guidance||input.guidance_scale||'?'}, steps=${input.steps||input.num_inference_steps||input.ddim_steps||'?'}, hasControlImage=${!!input.control_image}, promptLen=${input.prompt?.length||0}`);
+      console.log(`   Full input keys: ${Object.keys(input).join(', ')}`);
       const output = await replicate.run(runTarget, { input });
 
       // ── Extract output URL ──
@@ -789,6 +911,8 @@ async function boot() {
 
       res.json(result);
     } catch (error) {
+      console.error('❌ Zillow extract error:', error.code || '', error.message);
+      if (error.cause) console.error('   Cause:', error.cause.code, error.cause.message);
       const message = error instanceof Error ? error.message : 'Failed to extract Zillow photos.';
       res.status(400).json({ error: message });
     }
@@ -810,7 +934,7 @@ async function boot() {
   app.listen(port, () => {
     console.log(`\n🏠 AI Room Renovator running at http://localhost:${port}`);
     console.log(`🔧 Admin panel: http://localhost:${port}/admin`);
-    console.log(`   Login: admin@prop2ai.com / admin123\n`);
+    console.log(`   (login credentials in .env or database)\n`);
   });
 }
 
@@ -819,46 +943,80 @@ async function seedDefaults() {
   // Seed admin user
   const adminCount = await User.count({ where: { role: 'admin' } });
   if (adminCount === 0) {
+    const adminEmail = process.env.ADMIN_EMAIL || 'admin@prop2ai.com';
+    const adminPass = process.env.ADMIN_PASSWORD || 'admin123';
     await User.create({
-      email: 'admin@prop2ai.com',
-      password: bcrypt.hashSync('admin123', 10),
+      email: adminEmail,
+      password: bcrypt.hashSync(adminPass, 10),
       role: 'admin',
       name: 'Admin',
     });
-    console.log('✓ Default admin created (admin@prop2ai.com / admin123)');
+    console.log(`✓ Default admin created (${adminEmail}) — change password after first login!`);
   }
 
   // Seed default styles
   const styleCount = await Style.count();
   if (styleCount === 0) {
-    // Ensure default model exists first
-    let defaultModel = await ReplicateModel.findOne({ where: { slug: 'sdxl-lightning' } });
-    if (!defaultModel) {
-      defaultModel = await ReplicateModel.create({
+    // ═══ PRIMARY MODEL: FLUX Depth Pro ═══
+    // Based on: official BFL docs, Replicate API docs, research reports
+    // FLUX Depth Pro guidance: 1-100 (default 30), steps: 15-50 (default 50)
+    // API param name: "steps" (NOT num_inference_steps)
+    let primaryModel = await ReplicateModel.findOne({ where: { slug: 'flux-depth-pro' } });
+    if (!primaryModel) {
+      primaryModel = await ReplicateModel.create({
+        name: 'FLUX Depth Pro (Premium)',
+        slug: 'flux-depth-pro',
+        replicateId: 'black-forest-labs/flux-depth-pro',
+        description: 'FLUX.1 Depth Pro — best-in-class structure preservation via depth conditioning. Preserves room geometry, windows, doors. $0.05/image.',
+        category: 'depth',
+        defaultPrompt: 'Professional real estate interior photography, natural daylight, wide-angle lens',
+        defaultNegativePrompt: '',  // FLUX does NOT support negative prompts
+        defaultAdditionalPrompt: '', // Full prompts built per-style, no appending needed
+        defaultSteps: 40,           // range 15-50, default 50. 40 = good balance
+        defaultGuidanceScale: 15,   // range 1-100, default 30. 15 = balanced for staging
+        defaultImageResolution: 1024,
+        defaultNumSamples: 1,
+        defaultEta: 0,
+        defaultDetectResolution: 512,
+        extraDefaults: JSON.stringify({
+          output_format: 'jpg',
+          prompt_upsampling: false,  // false = use our exact prompts
+          safety_tolerance: 5,
+        }),
+        costPerRun: '$0.05',
+        inputNotes: 'FLUX Depth Pro. API params: prompt, control_image, guidance (1-100, default 30), steps (15-50, default 50), output_format, seed, safety_tolerance, prompt_upsampling. Depth-conditioned.',
+        isActive: true,
+        order: 1,
+      });
+      console.log('✓ Primary model seeded: FLUX Depth Pro');
+    }
+
+    // ═══ FALLBACK MODEL: adirik/interior-design (inactive) ═══
+    let fallbackModel = await ReplicateModel.findOne({ where: { slug: 'sdxl-lightning' } });
+    if (!fallbackModel) {
+      fallbackModel = await ReplicateModel.create({
         name: 'Interior Design (adirik)',
         slug: 'sdxl-lightning',
         replicateId: 'adirik/interior-design',
         version: '76604baddc85b1b4616e1c6475eca080da339c8875bd4996705440484a6eac38',
-        description: 'Realistic interior design model — redesigns rooms preserving structure. 1.8M+ runs on Replicate.',
+        description: 'Fallback img2img model. Less structure preservation than FLUX Depth Pro.',
         category: 'img2img',
-        defaultPrompt: 'A modern, beautifully designed living room with elegant furniture, natural lighting, and a clean aesthetic',
-        defaultNegativePrompt: 'lowres, watermark, banner, logo, contactinfo, text, deformed, blurry, blur, out of focus, out of frame, surreal, ugly, cartoon, anime, 3d render, CGI, plastic look, waxy textures, illustration, painting, sketch, floating objects, deformed furniture, impossible architecture, oversaturated, jpeg artifacts',
-        defaultAdditionalPrompt: 'best quality, extremely detailed interior, photorealistic, DSLR photography, f/2.8, professional real estate listing photo, soft natural daylight, accurate shadows, straight verticals, rectilinear perspective',
+        defaultPrompt: 'A modern, beautifully designed living room with elegant furniture, natural lighting',
+        defaultNegativePrompt: 'lowres, watermark, deformed, blurry, cartoon, anime, 3d render',
+        defaultAdditionalPrompt: 'best quality, extremely detailed interior, photorealistic',
         defaultSteps: 30,
         defaultGuidanceScale: 7.5,
         defaultImageResolution: 768,
         defaultNumSamples: 1,
         defaultEta: 0,
         defaultDetectResolution: 512,
-        extraDefaults: JSON.stringify({
-          prompt_strength: 0.6,
-        }),
+        extraDefaults: JSON.stringify({ prompt_strength: 0.6 }),
         costPerRun: '~$0.055',
-        inputNotes: 'Params: image, prompt, negative_prompt, guidance_scale, num_inference_steps, prompt_strength (0-1), seed. No num_outputs.',
-        isActive: true,
-        order: 1,
+        inputNotes: 'img2img model. Params: image, prompt, negative_prompt, guidance_scale, num_inference_steps, prompt_strength (0-1), seed.',
+        isActive: false,  // INACTIVE — FLUX Depth Pro is primary
+        order: 10,
       });
-      console.log('✓ Default Replicate model seeded (Interior Design SDXL Lightning)');
+      console.log('✓ Fallback model seeded: adirik/interior-design (inactive)');
     }
 
     // Also seed ControlNet models for reference
@@ -905,149 +1063,131 @@ async function seedDefaults() {
       console.log('✓ ControlNet models seeded (inactive — for reference)');
     }
 
-    // Seed FLUX premium models (top-tier from research)
-    const fluxCount = await ReplicateModel.count({ where: { slug: 'flux-depth-pro' } });
+    // Seed FLUX Canny Pro and Fill Pro (inactive, for future use)
+    const fluxCount = await ReplicateModel.count({ where: { slug: 'flux-canny-pro' } });
     if (fluxCount === 0) {
       await ReplicateModel.bulkCreate([
-        {
-          name: 'FLUX Depth Pro (Premium)',
-          slug: 'flux-depth-pro',
-          replicateId: 'black-forest-labs/flux-depth-pro',
-          description: 'FLUX.1 Depth Pro — best-in-class structure preservation via depth conditioning. 9/10 geometry fidelity. Premium quality.',
-          category: 'depth',
-          defaultPrompt: 'A beautifully designed modern interior with elegant furniture, natural materials, warm ambient lighting, photorealistic professional real estate photography, 8K UHD',
-          defaultNegativePrompt: 'lowres, watermark, text, deformed, blurry, cartoon, anime, 3d render, CGI, plastic, illustration',
-          defaultAdditionalPrompt: 'best quality, extremely detailed, DSLR, f/2.8, soft natural daylight',
-          defaultSteps: 28,
-          defaultGuidanceScale: 7.5,
-          defaultImageResolution: 1024,
-          extraDefaults: JSON.stringify({ guidance: 30, prompt_upsampling: true }),
-          costPerRun: '~$0.05',
-          inputNotes: 'FLUX Depth Pro. Params: prompt, control_image, guidance (1-100), num_inference_steps, prompt_upsampling, output_format. Depth-conditioned — preserves room geometry extremely well.',
-          isActive: false,
-          order: 2,
-        },
         {
           name: 'FLUX Fill Pro (Inpainting)',
           slug: 'flux-fill-pro',
           replicateId: 'black-forest-labs/flux-fill-pro',
-          description: 'FLUX.1 Fill Pro — advanced inpainting/outpainting. Best for selective staging (add/remove furniture while keeping rest pixel-perfect).',
+          description: 'FLUX.1 Fill Pro — advanced inpainting. Selective staging.',
           category: 'inpaint',
-          defaultPrompt: 'Modern designer furniture, elegant decor, natural lighting, professional real estate photography',
-          defaultNegativePrompt: 'lowres, watermark, text, deformed, blurry, cartoon, anime',
-          defaultAdditionalPrompt: 'best quality, photorealistic, seamless blend',
-          defaultSteps: 28,
-          defaultGuidanceScale: 30,
-          extraDefaults: JSON.stringify({ prompt_upsampling: true }),
-          costPerRun: '~$0.05',
-          inputNotes: 'FLUX Fill Pro. Params: prompt, image, mask, guidance (1-100), num_inference_steps, prompt_upsampling, output_format. Requires a mask image for inpainting regions.',
+          defaultPrompt: 'Modern designer furniture, elegant decor, natural lighting',
+          defaultNegativePrompt: '',
+          defaultAdditionalPrompt: '',
+          defaultSteps: 40,
+          defaultGuidanceScale: 15,
+          extraDefaults: JSON.stringify({ output_format: 'jpg', prompt_upsampling: false, safety_tolerance: 5 }),
+          costPerRun: '$0.05',
+          inputNotes: 'FLUX Fill Pro. API params: prompt, image, mask, guidance (1-100), steps (15-50), output_format.',
           isActive: false,
-          order: 3,
+          order: 5,
         },
         {
           name: 'FLUX Canny Pro (Edge)',
           slug: 'flux-canny-pro',
           replicateId: 'black-forest-labs/flux-canny-pro',
-          description: 'FLUX.1 Canny Pro — edge-conditioned generation. Preserves fine architectural details (moldings, trim, window frames).',
-          category: 'depth',
-          defaultPrompt: 'A beautifully designed modern interior, elegant furniture, natural lighting, photorealistic, 8K UHD',
-          defaultNegativePrompt: 'lowres, watermark, text, deformed, blurry, cartoon, anime, 3d render',
-          defaultAdditionalPrompt: 'best quality, extremely detailed, professional photography',
-          defaultSteps: 28,
-          defaultGuidanceScale: 30,
-          extraDefaults: JSON.stringify({ prompt_upsampling: true }),
-          costPerRun: '~$0.05',
-          inputNotes: 'FLUX Canny Pro. Params: prompt, control_image, guidance (1-100), num_inference_steps, prompt_upsampling, output_format. Preserves edge structure from input.',
+          description: 'FLUX.1 Canny Pro — edge-conditioned generation.',
+          category: 'canny',
+          defaultPrompt: 'A modern interior, elegant furniture, natural lighting, photorealistic',
+          defaultNegativePrompt: '',
+          defaultAdditionalPrompt: '',
+          defaultSteps: 40,
+          defaultGuidanceScale: 15,
+          extraDefaults: JSON.stringify({ output_format: 'jpg', prompt_upsampling: false, safety_tolerance: 5 }),
+          costPerRun: '$0.05',
+          inputNotes: 'FLUX Canny Pro. API params: prompt, control_image, guidance (1-100), steps (15-50), output_format.',
           isActive: false,
-          order: 4,
+          order: 6,
         },
       ]);
-      console.log('✓ FLUX premium models seeded (inactive — enable in admin to use)');
+      console.log('✓ FLUX Canny/Fill Pro models seeded (inactive)');
     }
 
-    // Research-backed prompt tokens (v2 — proven by community testing)
-    const CAMERA = 'chest-height camera angle, 24mm wide-angle lens, straight verticals, rectilinear lines';
-    const PHOTO = 'professional real estate listing photography, DSLR, 8K UHD, photorealistic';
-    const LIGHT = 'soft natural daylight from windows, warm ambient lighting, accurate shadows and reflections';
-    const NEG_ARCH = 'impossible architecture, broken walls, altered room layout, different room shape, moved windows, moved doors, changed ceiling height, distorted perspective, warped geometry, bent lines';
-    const NEG_CGI = 'cartoon, anime, 3d render, CGI, plastic look, waxy textures, illustration, painting, sketch, drawing, oversaturated';
-    const NEG_Q = 'lowres, watermark, banner, logo, text, deformed, blurry, out of focus, surreal, ugly, cropped, worst quality, low quality, jpeg artifacts';
+    // ═══ STYLES: FLUX Depth Pro optimized prompts ═══
+    // Research-backed: natural language, camera specs, spatial anchors, no negative prompts
+    // Guidance: 15-28 (FLUX 1-100 scale), Steps: 28-35 (optimal for quality/speed)
+    // Format: "Global → Local" — [Shot Type] + [Interior Style] + [Specific Items] + [Materials] + [Lighting] + [Camera]
+    const CAMERA = 'Shot on Phase One XF, 24mm wide-angle lens, f/8, perspective corrected, straight vertical lines';
+    const LIGHT_DAY = 'Soft natural afternoon sunlight through windows, global illumination, realistic contact shadows on the floor';
+    const LIGHT_WARM = 'Warm ambient 3000K lighting, softened shadows, natural diffused daylight from windows';
 
     await Style.bulkCreate([
       {
         name: 'Quick Clean', slug: 'quick-clean', order: 1,
-        prompt: `The same room photographed after professional cleaning — all clutter trash junk and personal items removed, clean hardwood floors with natural grain visible, stain-free smooth walls in the same existing paint color, freshly cleaned surfaces, same furniture arrangement preserved exactly, ${LIGHT}, ${CAMERA}, ${PHOTO}`,
-        negativePrompt: `${NEG_Q}, ${NEG_ARCH}, ${NEG_CGI}, new furniture, different paint color, renovation, remodel, changed layout, added decor`,
+        prompt: `A professional architectural photograph of this same residential room after a thorough deep cleaning. All clutter, personal items, trash and scattered objects have been removed. Clean organized surfaces, tidy floors with natural grain visible, spotless walls in the same existing color. Same furniture arrangement preserved exactly in place. ${LIGHT_DAY}. ${CAMERA}.`,
+        negativePrompt: '', additionalPrompt: '',
         description: 'Remove clutter, trash & stains — keep everything else',
-        extraParams: JSON.stringify({ prompt_strength: 0.45 }),
-        guidanceScale: 7.5, steps: 30,
-        isActive: true, modelId: defaultModel.id,
+        extraParams: JSON.stringify({ output_format: 'jpg' }),
+        guidanceScale: 15, steps: 28,
+        isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Fresh Walls', slug: 'fresh-walls', order: 2,
-        prompt: `The same room with freshly painted smooth clean walls in the same existing color, repaired nail holes and scuff marks, clean white baseboards, same furniture and layout preserved exactly, polished surfaces, ${LIGHT}, ${CAMERA}, ${PHOTO}`,
-        negativePrompt: `${NEG_Q}, ${NEG_ARCH}, ${NEG_CGI}, different wall color, new furniture, renovation, wallpaper, accent wall, different layout`,
+        prompt: `A professional architectural photograph of this same room with freshly painted smooth walls in a warm neutral light beige tone. Perfect clean paint job with no scuffs, nail holes, marks or damage visible. Clean white painted baseboards. Same furniture layout and arrangement preserved exactly. Polished clean surfaces throughout. ${LIGHT_DAY}. ${CAMERA}.`,
+        negativePrompt: '', additionalPrompt: '',
         description: 'Clean & repaint walls same color — hide damage & marks',
-        extraParams: JSON.stringify({ prompt_strength: 0.35 }),
-        guidanceScale: 7.5, steps: 30,
-        isActive: true, modelId: defaultModel.id,
+        extraParams: JSON.stringify({ output_format: 'jpg' }),
+        guidanceScale: 18, steps: 30,
+        isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Repaint & Light', slug: 'repaint-light', order: 3,
-        prompt: `The same room with walls freshly painted in a warm modern greige tone, new brushed-nickel modern flush-mount ceiling light fixtures, clean warm 3000K ambient lighting throughout, same furniture arrangement, oiled oak flooring visible, ${CAMERA}, ${PHOTO}`,
-        negativePrompt: `${NEG_Q}, ${NEG_ARCH}, ${NEG_CGI}, completely different room, different furniture, major renovation, construction`,
+        prompt: `A professional architectural photograph of this same room with walls freshly painted in a warm modern greige tone and updated modern lighting. Recessed LED ceiling lights and a brushed nickel modern pendant fixture provide bright even warm illumination. Clean paint lines, modern light switches. Same furniture layout preserved. ${LIGHT_WARM}. ${CAMERA}.`,
+        negativePrompt: '', additionalPrompt: '',
         description: 'Fresh neutral wall color + modern lighting fixtures',
-        extraParams: JSON.stringify({ prompt_strength: 0.50 }),
-        guidanceScale: 7.5, steps: 30,
-        isActive: true, modelId: defaultModel.id,
+        extraParams: JSON.stringify({ output_format: 'jpg' }),
+        guidanceScale: 22, steps: 30,
+        isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Empty & Renovated', slug: 'empty-renovated', order: 4,
-        prompt: `A clean empty renovated room with absolutely no furniture, freshly painted crisp white walls, refinished white oak hardwood floors with visible grain, modern clean white baseboards, updated brushed-nickel light fixtures, bright and airy atmosphere with sunlight streaming through clean windows, move-in ready condition, ${CAMERA}, ${PHOTO}`,
-        negativePrompt: `${NEG_Q}, ${NEG_ARCH}, ${NEG_CGI}, furniture, clutter, personal items, old surfaces, stains, dark, gloomy`,
+        prompt: `A professional architectural photograph of a completely empty freshly renovated room with absolutely no furniture. Pristine white painted walls, refinished light oak hardwood floors with clean satin finish and visible natural grain. Modern white baseboards flush against the walls. Recessed LED ceiling lights. Bright airy atmosphere with sunlight streaming through clean windows. Move-in ready condition. ${LIGHT_DAY}. ${CAMERA}.`,
+        negativePrompt: '', additionalPrompt: '',
         description: 'Show empty room after renovation — clean & move-in ready',
-        extraParams: JSON.stringify({ prompt_strength: 0.65 }),
-        guidanceScale: 7.5, steps: 30,
-        isActive: true, modelId: defaultModel.id,
+        extraParams: JSON.stringify({ output_format: 'jpg' }),
+        guidanceScale: 25, steps: 32,
+        isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Basic Staging', slug: 'basic-staging', order: 5,
-        prompt: `A professionally staged living room: a linen-upholstered modern sofa in warm greige, a walnut coffee table with tapered legs, a soft wool area rug in cream, two ceramic table lamps, a small stack of coffee table books, one potted fiddle-leaf fig plant, clean white walls, ${LIGHT}, ${CAMERA}, ${PHOTO}`,
-        negativePrompt: `${NEG_Q}, ${NEG_ARCH}, ${NEG_CGI}, cluttered, overcrowded, personal items, excessive decoration, cheap furniture, dark, floating objects`,
+        prompt: `A professional architectural photograph of a tastefully staged living space. A low-profile modern linen sofa in warm greige sits centrally, grounded on the floor, paired with a round walnut coffee table with tapered legs. A soft cream wool area rug anchors the seating area on the floor. Two matching ceramic table lamps on simple side tables. Clean minimal arrangement, nothing excessive. ${LIGHT_WARM}. ${CAMERA}.`,
+        negativePrompt: '', additionalPrompt: '',
         description: 'Add essential furniture to empty room — clean & inviting',
-        extraParams: JSON.stringify({ prompt_strength: 0.75 }),
-        guidanceScale: 7.5, steps: 30,
-        isActive: true, modelId: defaultModel.id,
+        extraParams: JSON.stringify({ output_format: 'jpg' }),
+        guidanceScale: 25, steps: 32,
+        isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Full Staging', slug: 'full-staging', order: 6,
-        prompt: `A magazine-quality professionally staged luxury interior: a bouclé fabric sectional sofa in ivory, honed travertine coffee table, woven jute area rug, statement abstract art on walls, cashmere throw draped over armchair, ceramic vase with fresh eucalyptus, brass accent lighting, indoor monstera plant, coordinated linen curtains, ${LIGHT}, ${CAMERA}, ${PHOTO}`,
-        negativePrompt: `${NEG_Q}, ${NEG_ARCH}, ${NEG_CGI}, cluttered, cheap, messy, personal items, dated, plastic furniture, fake plants`,
+        prompt: `A professional architectural photograph of a magazine-quality professionally staged luxury interior. An elegant ivory boucle fabric sectional sofa grounded on the floor, paired with a honed travertine coffee table. A large statement abstract art piece hangs flush against the wall. Layered textiles — cashmere throw, linen accent pillows. A tall indoor monstera plant in a ceramic pot. Coordinated brass accent lighting and table lamps. ${LIGHT_WARM}. ${CAMERA}.`,
+        negativePrompt: '', additionalPrompt: '',
         description: 'Full professional staging — furniture, decor, art, plants',
-        extraParams: JSON.stringify({ prompt_strength: 0.80 }),
-        guidanceScale: 7.5, steps: 35,
-        isActive: true, modelId: defaultModel.id,
+        extraParams: JSON.stringify({ output_format: 'jpg' }),
+        guidanceScale: 28, steps: 35,
+        isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Renovation Preview', slug: 'renovation-preview', order: 7,
-        prompt: `A completely renovated modern interior: new wide-plank white oak hardwood floors, fresh crisp white paint on walls, quartz waterfall countertops, matte black modern cabinet hardware, new undermount farmhouse sink, modern brass pendant lighting, floor-to-ceiling tiled backsplash in subway pattern, designer furniture staging, ${LIGHT}, ${CAMERA}, ${PHOTO}`,
-        negativePrompt: `${NEG_Q}, ${NEG_ARCH}, ${NEG_CGI}, old, dated, worn, damaged, construction debris, tools, unfinished, demolition`,
+        prompt: `A professional architectural photograph of a beautifully renovated modern interior. New wide-plank white oak hardwood floors with visible grain, fresh crisp white painted walls. Quartz waterfall countertops with subtle grey veining. Modern matte black cabinet hardware. Recessed LED lighting throughout. Clean subway tile backsplash. Brushed brass pendant fixtures above the island. ${LIGHT_WARM}. ${CAMERA}.`,
+        negativePrompt: '', additionalPrompt: '',
         description: 'Show what room looks like after full renovation',
-        extraParams: JSON.stringify({ prompt_strength: 0.85 }),
-        guidanceScale: 7.5, steps: 35,
-        isActive: true, modelId: defaultModel.id,
+        extraParams: JSON.stringify({ output_format: 'jpg' }),
+        guidanceScale: 28, steps: 35,
+        isActive: true, modelId: primaryModel.id,
       },
       {
         name: 'Curb Appeal', slug: 'curb-appeal', order: 8,
-        prompt: `A house exterior with excellent curb appeal: freshly painted trim in crisp white, well-maintained professional landscaping with emerald green lawn, trimmed boxwood hedges, clean pressure-washed concrete driveway, welcoming covered front porch with potted ferns, modern matte black house numbers, warm path lighting along walkway, colorful flower beds with seasonal blooms, blue sky with soft clouds, golden hour warm sunlight, ${PHOTO}`,
-        negativePrompt: `${NEG_Q}, ${NEG_CGI}, dead grass, weeds, peeling paint, broken fence, trash, damaged roof, dark, night, snow, abandoned, haunted`,
+        prompt: 'A professional architectural photograph of a house exterior with excellent curb appeal. Freshly painted crisp white trim, well-maintained emerald green lawn, neatly trimmed boxwood hedges, clean pressure-washed concrete driveway. Welcoming covered front porch with potted ferns. Modern matte black house numbers. Warm path lighting along the walkway. Colorful seasonal flower beds with fresh mulch. Blue sky, golden hour warm afternoon sunlight. Shot on Phase One XF, 24mm, f/8, perspective corrected.',
+        negativePrompt: '', additionalPrompt: '',
         description: 'Improve exterior — landscaping, paint, curb appeal',
-        extraParams: JSON.stringify({ prompt_strength: 0.60 }),
-        guidanceScale: 7.5, steps: 30,
-        isActive: true, modelId: defaultModel.id,
+        extraParams: JSON.stringify({ output_format: 'jpg' }),
+        guidanceScale: 25, steps: 32,
+        isActive: true, modelId: primaryModel.id,
       },
     ]);
-    console.log('✓ 8 task-based styles seeded (Quick Clean → Curb Appeal)');
+    console.log('✓ 8 task-based styles seeded → FLUX Depth Pro (research-backed prompts)');
   }
 
   // Seed default settings

@@ -1,5 +1,10 @@
 # Project Instructions
 
+## CRITICAL: Язык общения — ТОЛЬКО русский
+
+**ВСЕ ответы, объяснения, комментарии, отчёты — ТОЛЬКО на русском языке.**
+Никакого английского в тексте ответов. Код и технические термины (названия переменных, функций, команд) — допускаются на английском, но всё остальное — по-русски.
+
 ## CRITICAL: Never kill all node.exe processes
 
 **ABSOLUTE BAN.** This project runs `node server.js` on port 3000. When you need to restart it:

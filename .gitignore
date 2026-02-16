@@ -5,14 +5,24 @@ node_modules/
 .env
 .env.local
 .env.*.local
+.env.production
+.env.staging
+*.pem
+*.key
 
 # Database
 data.db
 data.db-journal
+database.sqlite
+*.db.backup_*
+data_backup_*.db
 
 # Generated / build artifacts
 .adminjs/
 *.bak
+
+# Migration/test scripts (internal tooling)
+_*.mjs
 
 # Playwright MCP logs & screenshots
 .playwright-mcp/

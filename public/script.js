@@ -155,11 +155,11 @@ async function loadModels() {
     availableModels = await res.json();
     if (!availableModels.length) return;
 
-    // Always use img2img model (best quality)
-    const img2img = availableModels.find(m => m.category === 'img2img');
-    if (img2img && modelSelect) {
-      selectedModelId = img2img.id;
-      modelSelect.value = img2img.id;
+    // Pick the first active model (server returns sorted by order)
+    const primary = availableModels[0];
+    if (primary && modelSelect) {
+      selectedModelId = primary.id;
+      modelSelect.value = primary.id;
     }
   } catch (err) { console.warn('Failed to load models'); }
 }
@@ -402,19 +402,33 @@ async function loadZillowPhotos(url) {
   }
 }
 
+let selectedZillowIndex = -1; // track which Zillow photo is currently selected
+
 function showZillowPicker(data) {
   if (!zillowPicker || !zillowPhotosGrid) return;
   zillowPicker.classList.remove('hidden');
+  selectedZillowIndex = -1;
   if (zillowAddress) zillowAddress.textContent = data.address || 'Zillow Listing';
   if (zillowPhotoCount) zillowPhotoCount.textContent = `${data.photos.length} photos — click to preview, then select`;
+  const badge = document.getElementById('zillowSelectedBadge');
+  if (badge) badge.classList.add('hidden');
   zillowPhotosGrid.innerHTML = '';
 
   data.photos.forEach((photo, i) => {
-    const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(photo.url)}`;
+    // Use thumbUrl for fast grid loading, full url for preview/selection
+    const thumbSrc = photo.thumbUrl || photo.url;
+    const thumbProxyUrl = `/api/proxy-image?url=${encodeURIComponent(thumbSrc)}`;
+    const fullProxyUrl = `/api/proxy-image?url=${encodeURIComponent(photo.url)}`;
     const div = document.createElement('div');
-    div.className = 'relative cursor-pointer overflow-hidden rounded-lg border-2 border-transparent bg-slate-100 transition hover:border-blue-400 hover:shadow-md';
-    div.innerHTML = `<img src="${proxyUrl}" alt="${escapeHtml(photo.caption || `Photo ${i + 1}`)}" class="h-20 w-full object-cover" loading="lazy" />`;
-    div.addEventListener('click', () => openZillowPreview(photo.url, proxyUrl, photo.caption || `Photo ${i + 1}`, i, data.photos.length));
+    div.className = 'zillow-thumb relative cursor-pointer overflow-hidden rounded-xl border-2 border-transparent bg-slate-100 transition hover:border-blue-400 hover:shadow-md';
+    div.dataset.index = i;
+    div.innerHTML = `
+      <img src="${thumbProxyUrl}" alt="${escapeHtml(photo.caption || `Photo ${i + 1}`)}" class="h-28 sm:h-32 w-full object-cover" loading="lazy" />
+      <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/50 to-transparent px-2 pb-1.5 pt-4">
+        <span class="text-[11px] font-medium text-white/90 drop-shadow">${escapeHtml(photo.caption || `Photo ${i + 1}`)}</span>
+      </div>
+      <div class="zillow-check pointer-events-none absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow opacity-0 transition"><svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
+    div.addEventListener('click', () => openZillowPreview(photo.url, fullProxyUrl, photo.caption || `Photo ${i + 1}`, i, data.photos.length));
     zillowPhotosGrid.appendChild(div);
   });
 
@@ -422,6 +436,26 @@ function showZillowPicker(data) {
   zillowPhotosGrid._photosData = data.photos;
 
   setStatus(`Found ${data.photos.length} photos from "${escapeHtml(data.address)}". Click any photo to preview.`, 'success');
+}
+
+function highlightSelectedZillowThumb(index) {
+  selectedZillowIndex = index;
+  const thumbs = zillowPhotosGrid?.querySelectorAll('.zillow-thumb');
+  if (!thumbs) return;
+  thumbs.forEach((t, i) => {
+    const check = t.querySelector('.zillow-check');
+    if (i === index) {
+      t.classList.remove('border-transparent');
+      t.classList.add('border-emerald-400', 'ring-2', 'ring-emerald-200');
+      if (check) check.classList.remove('opacity-0');
+    } else {
+      t.classList.remove('border-emerald-400', 'ring-2', 'ring-emerald-200');
+      t.classList.add('border-transparent');
+      if (check) check.classList.add('opacity-0');
+    }
+  });
+  const badge = document.getElementById('zillowSelectedBadge');
+  if (badge) badge.classList.remove('hidden');
 }
 
 // ─── Zillow photo lightbox preview ─────────────────────────────
@@ -497,7 +531,7 @@ function openZillowPreview(originalUrl, proxyUrl, caption, index, total) {
   lb.querySelector('#lbSelect').addEventListener('click', (e) => {
     e.stopPropagation();
     closeLb();
-    selectZillowPhoto(originalUrl);
+    selectZillowPhoto(originalUrl, index);
   });
 }
 
@@ -511,7 +545,7 @@ function navigateZillowPreview(newIndex) {
   openZillowPreview(p.url, proxyUrl, p.caption || `Photo ${newIndex + 1}`, newIndex, photos.length);
 }
 
-async function selectZillowPhoto(photoUrl) {
+async function selectZillowPhoto(photoUrl, index) {
   try {
     setStatus('Loading selected Zillow photo...', 'info');
     const resp = await fetch('/api/fetch-image', {
@@ -522,8 +556,10 @@ async function selectZillowPhoto(photoUrl) {
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.error || 'Failed to load photo.');
 
-    setImageFromDataUri(data.dataUri, 'Zillow photo loaded ✓');
-    if (zillowPicker) zillowPicker.classList.add('hidden');
+    setImageFromDataUri(data.dataUri, 'Zillow photo loaded ✓ — pick another photo anytime from the gallery above');
+    // Keep picker visible, highlight selected thumb
+    if (typeof index === 'number') highlightSelectedZillowThumb(index);
+    // Don't hide the picker anymore — user can pick another photo
   } catch (err) {
     setStatus(err.message || 'Failed to load Zillow photo.', 'error');
   }
@@ -609,3 +645,81 @@ updateFlowStep(1);
 setResultState('empty');
 Promise.all([loadStyles(), loadNavMenu(), loadModels()]).then(() => {
 }).catch(() => {});
+
+// ─── Fullscreen Before/After comparison lightbox ────────────────
+function openFullscreenComparison() {
+  const bSrc = beforeImage?.src;
+  const aSrc = afterImage?.src;
+  if (!bSrc || !aSrc) return;
+
+  let fb = document.getElementById('fullscreenCompare');
+  if (fb) fb.remove();
+
+  fb = document.createElement('div');
+  fb.id = 'fullscreenCompare';
+  fb.className = 'fixed inset-0 z-[9999] flex items-center justify-center bg-black/85 backdrop-blur-sm';
+  fb.setAttribute('role', 'dialog');
+  fb.setAttribute('aria-label', 'Fullscreen before/after comparison');
+
+  fb.innerHTML = `
+    <div class="relative flex flex-col items-center w-full max-w-6xl mx-4 max-h-[95vh]">
+      <!-- Close -->
+      <button id="fsClose" title="Close (Esc)" class="absolute -top-2 -right-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-lg hover:bg-white transition">
+        <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/></svg>
+      </button>
+      <!-- Comparison slider -->
+      <div class="w-full overflow-hidden rounded-2xl bg-black shadow-2xl">
+        <img-comparison-slider class="h-full w-full" value="50">
+          <img slot="first" src="${bSrc}" alt="Before" class="w-full" style="max-height:85vh; object-fit:contain;" />
+          <img slot="second" src="${aSrc}" alt="After" class="w-full" style="max-height:85vh; object-fit:contain;" />
+        </img-comparison-slider>
+      </div>
+      <!-- Bottom labels -->
+      <div class="mt-3 flex items-center gap-6 text-sm font-semibold text-white/80">
+        <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-red-400"></span> Before</span>
+        <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-emerald-400"></span> After</span>
+        <span class="text-white/40 text-xs ml-2">Drag slider to compare · Esc to close</span>
+      </div>
+    </div>`;
+
+  document.body.appendChild(fb);
+  document.body.style.overflow = 'hidden';
+
+  const closeFb = () => { fb.remove(); document.body.style.overflow = ''; };
+  fb.querySelector('#fsClose').addEventListener('click', closeFb);
+  fb.addEventListener('click', (e) => { if (e.target === fb) closeFb(); });
+
+  const onKey = (e) => {
+    if (e.key === 'Escape') { closeFb(); document.removeEventListener('keydown', onKey); }
+  };
+  document.addEventListener('keydown', onKey);
+}
+
+// Attach fullscreen triggers
+const comparisonContainer = document.getElementById('comparisonContainer');
+const fullscreenCompareBtn = document.getElementById('fullscreenCompareBtn');
+if (comparisonContainer) comparisonContainer.addEventListener('click', (e) => {
+  // Don't trigger fullscreen when user is dragging the slider handle
+  if (e.target.closest('img-comparison-slider') && e.target.tagName !== 'IMG') return;
+  openFullscreenComparison();
+});
+if (fullscreenCompareBtn) fullscreenCompareBtn.addEventListener('click', openFullscreenComparison);
+
+// ─── "Try another photo" button ─────────────────────────────────
+const tryAnotherBtn = document.getElementById('tryAnotherBtn');
+if (tryAnotherBtn) {
+  tryAnotherBtn.addEventListener('click', () => {
+    // If Zillow picker has photos, show it and scroll to it
+    const hasZillowPhotos = zillowPhotosGrid?.querySelectorAll('.zillow-thumb')?.length > 0;
+    if (zillowPicker && hasZillowPhotos) {
+      zillowPicker.classList.remove('hidden');
+      zillowPicker.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+      // Otherwise scroll to upload area
+      dropZone?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    setResultState('empty');
+    updateFlowStep(selectedFile || imageDataUri ? 2 : 1);
+    setStatus('Upload or select another photo to try a different room.', 'info');
+  });
+}
